@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  username           String     @unique
+  passwordHash       String?
+  role               String     @default("Employee") // Admin, Manager, Employee, Intern
+  department         String?
+  employmentStatus   String     @default("Active") // Active, On Leave, Terminated
+  
+  // Self-relation for Manager
+  managerId          String?
+  manager            User?      @relation("UserManager", fields: [managerId], references: [id])
+  subordinates       User[]     @relation("UserManager")
+  
+  // Intern specific fields
+  internshipStart    DateTime?
+  internshipEnd      DateTime?
+  certificateGenerated Boolean  @default(false)
+
+  createdAt          DateTime   @default(now())
+
+  // Relations
+  tasks              Task[]
+  auditLogs          AuditLog[]
+  comments           Comment[]
+  attendances        Attendance[]
+  leaveRequests      LeaveRequest[]
+  payrolls           Payroll[]
+  announcements      Announcement[]
+}
+
+model Attendance {
+  id          String    @id @default(cuid())
+  date        DateTime  @default(now())
+  checkIn     DateTime?
+  checkOut    DateTime?
+  status      String    @default("Present") // Present, Absent, Late
+  
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LeaveRequest {
+  id          String    @id @default(cuid())
+  startDate   DateTime
+  endDate     DateTime
+  reason      String
+  status      String    @default("Pending") // Pending, Approved, Rejected
+  
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
+
+model Payroll {
+  id          String    @id @default(cuid())
+  month       Int
+  year        Int
+  basicPay    Float
+  allowances  Float
+  deductions  Float
+  netPay      Float
+  status      String    @default("Pending") // Pending, Paid
+  
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id               String     @id @default(cuid())
+  name             String
+  description      String?
+  completionPercent Float     @default(0)
+  createdAt        DateTime   @default(now())
+  deadline         DateTime?
+  
+  tasks            Task[]
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      String     @default("TODO") // TODO, IN_PROGRESS, DONE
+  priority    String     @default("Medium") // High, Medium, Low
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  projectId   String?
+  project     Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  assigneeId  String?
+  assignee    User?      @relation(fields: [assigneeId], references: [id])
+
+  deadline    DateTime?
+  subtasks    Subtask[]
+  comments    Comment[]
+}
+
+model Subtask {
+  id          String   @id @default(cuid())
+  title       String
+  isCompleted Boolean  @default(false)
+  
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  text        String
+  createdAt   DateTime @default(now())
+
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model JobOpening {
+  id          String     @id @default(cuid())
+  title       String
+  department  String
+  description String
+  status      String     @default("Open") // Open, Closed
+  createdAt   DateTime   @default(now())
+
+  candidates  Candidate[]
+}
+
+model Candidate {
+  id            String     @id @default(cuid())
+  name          String
+  email         String
+  status        String     @default("Applied") // Applied, Interviewing, Offered, Rejected
+  interviewDate DateTime?
+  offerLetterUrl String?
+  
+  jobOpeningId  String
+  jobOpening    JobOpening @relation(fields: [jobOpeningId], references: [id], onDelete: Cascade)
+  createdAt     DateTime   @default(now())
+}
+
+model Announcement {
+  id          String     @id @default(cuid())
+  title       String
+  content     String
+  type        String     @default("Notice") // Notice, Event, Holiday, Birthday
+  date        DateTime   @default(now())
+  
+  authorId    String
+  author      User       @relation(fields: [authorId], references: [id])
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  action      String
+  entityType  String
+  entityId    String
+  timestamp   DateTime   @default(now())
+
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+}
